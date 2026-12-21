@@ -1,0 +1,97 @@
+@import "tailwindcss";
+
+@theme inline {
+  /* Fonts */
+  --font-sans: var(--font-geist-sans), "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+
+  /* eBay-Style Neutral Surface & Text Tokens */
+  --color-paper: #ffffff;
+  --color-surface: #f7f7f7;
+  --color-surface-hover: #efefef;
+  --color-border-subtle: #e5e5e5;
+  --color-ink: #191919;
+  --color-muted: #707070;
+
+  /* Sumus Brand Colors (Teal primary + restrained Gold accent) */
+  --color-brand: #0f5c5a;
+  --color-brand-dark: #0a4442;
+  --color-brand-light: #e6f2f1;
+  --color-gold: #c9a227;
+  --color-gold-light: #fbf6e3;
+
+  /* Teal Primary via blue-* overrides (preserves existing class names across the app) */
+  --color-blue-50: #eff8f7;
+  --color-blue-100: #d5ecea;
+  --color-blue-200: #add8d5;
+  --color-blue-300: #7cbdb9;
+  --color-blue-400: #4c9f9a;
+  --color-blue-500: #29827e;
+  --color-blue-600: #0f5c5a;
+  --color-blue-700: #0d4d4b;
+  --color-blue-800: #0b3f3e;
+  --color-blue-900: #0a3433;
+  --color-blue-950: #041d1d;
+
+  /* Compact eBay-style border radii */
+  --radius-card: 0.75rem;
+  --radius-media: 0.5rem;
+  --radius-pill: 9999px;
+}
+
+@layer base {
+  html {
+    background-color: #ffffff;
+    color: #191919;
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: #ffffff;
+    color: #191919;
+    font-family: var(--font-sans);
+    overflow-x: clip;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid #0f5c5a;
+    outline-offset: 2px;
+  }
+}
+
+@layer utilities {
+  /* Hide scrollbar for eBay-style horizontal category & deal carousels */
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Clean 2-line product title truncation */
+  .line-clamp-2 {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  /* eBay-style crisp media box */
+  .media-frame {
+    background-color: #f7f7f7;
+    border-radius: var(--radius-media);
+  }
+}
