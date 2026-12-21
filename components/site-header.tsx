@@ -1,17 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, usePathname } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useCategoryTree } from "@/hooks/use-category-tree";
+import { useConversations } from "@/hooks/use-conversations";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { SITE } from "@/lib/site-config";
 import { selectCartCount, useCartStore } from "@/stores/cart-store";
+import { useWishlistStore } from "@/stores/wishlist-store";
 import {
   CartIcon,
   ChevronDownIcon,
   CloseIcon,
+  HeartIcon,
   MenuIcon,
+  MessageIcon,
   SearchIcon,
   UserIcon,
 } from "@/components/icons";
@@ -20,38 +24,37 @@ import { MobileMenu } from "@/components/mobile-menu";
 function CountBadge({ count }: { count: number }) {
   if (count <= 0) return null;
   return (
-    <span className="absolute -right-0.5 top-0 flex h-5 min-w-5 items-center justify-center rounded-full bg-gold px-1 text-xs font-bold text-ink">
+    <span className="absolute -right-0.5 top-0 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-xs font-bold text-white">
       {count > 99 ? "99+" : count}
     </span>
   );
 }
 
 export function SiteHeader() {
-  const router = useRouter();
-  const pathname = usePathname();
   const { tree, status } = useCategoryTree();
-  const hydrated = useHydrated();
-
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("");
+  const hydrated = useHydrated();
+  const pathname = usePathname();
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const searchPanelRef = useRef<HTMLDivElement>(null);
   const searchButtonRef = useRef<HTMLButtonElement>(null);
 
   const cartCount = useCartStore(selectCartCount);
-  // Shows 0 until the browser has loaded the saved cart, so server and browser match.
+  const wishlistCount = useWishlistStore((state) => state.items.length);
+  const { unreadCount } = useConversations();
+
+  // Counts show 0 until the browser has loaded saved data, so server and browser match.
   const shownCartCount = hydrated ? cartCount : 0;
+  const shownWishlistCount = hydrated ? wishlistCount : 0;
 
   const activeNode = tree.find((node) => node.id === activeId);
 
-  // Closes the search panel and the menu whenever the customer moves to another page.
+  // Closes the search panel whenever the customer moves to another page.
   useEffect(() => {
     setSearchOpen(false);
-    setMenuOpen(false);
   }, [pathname]);
 
   // While the search panel is open: focus the input, close on Escape or a click outside it.
@@ -79,28 +82,20 @@ export function SiteHeader() {
     };
   }, [searchOpen]);
 
-  // Builds the results address from the typed words and category, then moves there inside the app.
   function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const trimmed = query.trim();
-
-    if (!trimmed && !category) {
+    const query = searchInputRef.current?.value.trim() ?? "";
+    if (!query) {
+      event.preventDefault();
       searchInputRef.current?.focus();
       return;
     }
-
-    const params = new URLSearchParams();
-    if (trimmed) params.set("q", trimmed);
-    if (category) params.set("cat", category);
-
     setSearchOpen(false);
-    router.push(`/search/?${params.toString()}`);
   }
 
   return (
     <header className="sticky top-0 z-40 bg-white shadow-sm">
       {/* Top strip: sign in and helpful links */}
-      <div className="border-b border-slate-200 bg-paper text-xs text-ink">
+      <div className="border-b border-slate-200 bg-slate-100 text-xs text-slate-700">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-1.5">
           <p>
             Hi!{" "}
@@ -122,25 +117,37 @@ export function SiteHeader() {
             <Link href="/contact/" className="hover:text-blue-700">
               Help and contact
             </Link>
-            <a href={SITE.phoneLink} className="font-semibold text-ink">
+            <a href={SITE.phoneLink} className="font-semibold text-slate-900">
               {SITE.phoneDisplay}
             </a>
           </div>
         </div>
       </div>
 
-      {/* Main row: wordmark on the left, Search, Account, Cart and Menu on the right */}
+      {/* Main row: menu, logo, and icons (search, account, messages, wishlist, cart) */}
       <div className="relative border-b border-slate-200">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
+        <div className="mx-auto flex max-w-6xl items-center gap-x-3 px-4 py-3 md:gap-6">
+          <button
+            type="button"
+            onClick={() => setMenuOpen(true)}
+            aria-label="Open menu"
+            aria-expanded={menuOpen}
+            className="-ml-2 p-2 text-slate-800 md:hidden"
+          >
+            <MenuIcon className="h-6 w-6" />
+          </button>
+
           <Link
             href="/"
-            aria-label={`${SITE.name} home`}
-            className="shrink-0 text-2xl font-extrabold uppercase tracking-tight text-blue-700"
+            className="shrink-0 text-2xl font-extrabold tracking-tight text-blue-700"
           >
-            <span className="border-b-4 border-gold pb-0.5">{SITE.name}</span>
+            {SITE.name}
           </Link>
 
-          <nav aria-label="Search, account, cart and menu" className="flex items-center gap-1 md:gap-4">
+          <nav
+            aria-label="Search, account, wishlist and cart"
+            className="ml-auto flex shrink-0 items-center gap-1 md:gap-3"
+          >
             <button
               ref={searchButtonRef}
               type="button"
@@ -148,41 +155,46 @@ export function SiteHeader() {
               aria-label="Search products"
               aria-expanded={searchOpen}
               aria-controls="header-search-panel"
-              className="flex flex-col items-center gap-0.5 p-1 text-xs text-ink hover:text-blue-700"
+              className="flex flex-col items-center gap-0.5 p-1 text-xs text-slate-700 hover:text-blue-700"
             >
               <SearchIcon className="h-6 w-6" />
               <span className="hidden lg:block">Search</span>
             </button>
-
             <Link
               href="/account/"
               aria-label="My account"
-              className="flex flex-col items-center gap-0.5 p-1 text-xs text-ink hover:text-blue-700"
+              className="flex flex-col items-center gap-0.5 p-1 text-xs text-slate-700 hover:text-blue-700"
             >
               <UserIcon className="h-6 w-6" />
               <span className="hidden lg:block">Account</span>
             </Link>
-
+            <Link
+              href="/messages/"
+              aria-label={`Messages, ${unreadCount} unread`}
+              className="relative flex flex-col items-center gap-0.5 p-1 text-xs text-slate-700 hover:text-blue-700"
+            >
+              <MessageIcon className="h-6 w-6" />
+              <span className="hidden lg:block">Messages</span>
+              <CountBadge count={unreadCount} />
+            </Link>
+            <Link
+              href="/wishlist/"
+              aria-label={`Wishlist, ${shownWishlistCount} items`}
+              className="relative flex flex-col items-center gap-0.5 p-1 text-xs text-slate-700 hover:text-blue-700"
+            >
+              <HeartIcon className="h-6 w-6" />
+              <span className="hidden lg:block">Wishlist</span>
+              <CountBadge count={shownWishlistCount} />
+            </Link>
             <Link
               href="/cart/"
               aria-label={`Cart, ${shownCartCount} items`}
-              className="relative flex flex-col items-center gap-0.5 p-1 text-xs text-ink hover:text-blue-700"
+              className="relative flex flex-col items-center gap-0.5 p-1 text-xs text-slate-700 hover:text-blue-700"
             >
               <CartIcon className="h-6 w-6" />
               <span className="hidden lg:block">Cart</span>
               <CountBadge count={shownCartCount} />
             </Link>
-
-            <button
-              type="button"
-              onClick={() => setMenuOpen(true)}
-              aria-label="Open menu"
-              aria-expanded={menuOpen}
-              className="flex flex-col items-center gap-0.5 p-1 text-xs text-ink hover:text-blue-700"
-            >
-              <MenuIcon className="h-6 w-6" />
-              <span className="hidden lg:block">Menu</span>
-            </button>
           </nav>
         </div>
 
@@ -196,17 +208,18 @@ export function SiteHeader() {
           >
             <div className="mx-auto max-w-3xl px-4 py-4">
               <form
+                action="/search/"
+                method="get"
                 onSubmit={handleSearchSubmit}
-                className="flex overflow-hidden rounded-full border-2 border-blue-700 focus-within:ring-2 focus-within:ring-blue-200"
+                className="flex overflow-hidden rounded-full border border-slate-400 focus-within:border-blue-700 focus-within:ring-2 focus-within:ring-blue-100"
               >
                 <label htmlFor="header-category" className="sr-only">
                   Category
                 </label>
                 <select
                   id="header-category"
-                  value={category}
-                  onChange={(event) => setCategory(event.target.value)}
-                  className="hidden max-w-40 shrink-0 border-r border-slate-300 bg-slate-100 px-3 text-sm text-ink md:block"
+                  name="cat"
+                  className="hidden max-w-40 shrink-0 border-r border-slate-300 bg-slate-100 px-3 text-sm text-slate-800 md:block"
                 >
                   <option value="">All categories</option>
                   {tree.map((node) => (
@@ -223,10 +236,9 @@ export function SiteHeader() {
                   ref={searchInputRef}
                   id="header-search"
                   type="search"
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
+                  name="q"
                   placeholder="Search for phones, TVs, appliances and more"
-                  className="min-w-0 flex-1 bg-white px-4 py-2.5 text-sm focus:outline-none"
+                  className="min-w-0 flex-1 bg-white px-4 py-2.5 text-sm text-slate-900 focus:outline-none"
                 />
                 <button
                   type="submit"
@@ -240,7 +252,7 @@ export function SiteHeader() {
                 type="button"
                 onClick={() => setSearchOpen(false)}
                 aria-label="Close search"
-                className="mt-3 flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-ink"
+                className="mt-3 flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-slate-900"
               >
                 <CloseIcon className="h-4 w-4" />
                 Close
@@ -262,7 +274,7 @@ export function SiteHeader() {
         }}
       >
         <div className="mx-auto flex max-w-6xl items-center gap-6 px-4">
-          <span className="flex shrink-0 items-center gap-1 py-3 text-sm font-semibold text-ink">
+          <span className="flex shrink-0 items-center gap-1 py-3 text-sm font-semibold text-slate-900">
             Shop by category
             <ChevronDownIcon className="h-4 w-4" />
           </span>
@@ -284,7 +296,7 @@ export function SiteHeader() {
                 >
                   <Link
                     href={`/category/${node.slug}/`}
-                    className="block py-3 text-sm text-ink hover:text-blue-700 focus:text-blue-700"
+                    className="block py-3 text-sm text-slate-700 hover:text-blue-700 focus:text-blue-700"
                   >
                     {node.name}
                   </Link>
@@ -292,7 +304,10 @@ export function SiteHeader() {
               ))}
           </ul>
 
-          <Link href="/shop/" className="shrink-0 py-3 text-sm font-semibold text-blue-700 hover:underline">
+          <Link
+            href="/shop/"
+            className="shrink-0 py-3 text-sm font-semibold text-blue-700 hover:underline"
+          >
             All products
           </Link>
         </div>
@@ -304,7 +319,7 @@ export function SiteHeader() {
                 <div key={child.id}>
                   <Link
                     href={`/category/${child.slug}/`}
-                    className="font-semibold text-ink hover:text-blue-700"
+                    className="font-semibold text-slate-900 hover:text-blue-700"
                   >
                     {child.name}
                   </Link>
